@@ -329,3 +329,6 @@ button.tw.glow {
   button.tw.glow { animation: none; }
   button.tw.sent { animation: none; }
 }
+
+/* room for the extra Chat button on smaller laptops */
+@media (min-width: 820px) and (max-width: 1199px) { .main-nav a svg { display: none; } .main-nav a { padding-inline: 8px; } }
