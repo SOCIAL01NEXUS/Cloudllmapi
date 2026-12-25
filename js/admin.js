@@ -12,12 +12,14 @@ import { supabase, unwrap } from './supabase.js';
 import { initShell, $, $$, esc, icon, toast, friendlyError, emptyState, skeletonLines, confirmBox, notice, clampNum } from './ui.js';
 import { extractYouTubeId } from './youtube.js';
 import { renderTestsAdmin } from './testsadmin.js';
+import { getChatEnabled } from './chatstate.js';
 
 const TABS = [
   { id: 'analytics', label: 'Analytics' },
   { id: 'content', label: 'Syllabus & lessons' },
   { id: 'quizzes', label: 'Quizzes & questions' },
   { id: 'tests', label: 'Tests & DPP' },
+  { id: 'chat', label: 'Chat' },
 ];
 const CATEGORIES = ['Physics', 'Chemistry', 'Biology'];
 const slugify = (s) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -387,6 +389,25 @@ function questionForm(q, count) {
   });
 }
 
+/* ---------- doubt chat ON/OFF ---------- */
+async function renderChatAdmin() {
+  const root = $('#panel-chat');
+  try {
+    const on = await getChatEnabled();
+    root.innerHTML = `<div class="card"><h2>Doubt chat is ${on ? 'ON' : 'OFF'}</h2>
+      <p class="muted">${on ? 'All logged-in users can see the Chat button.' : 'The Chat button is hidden from students.'}</p>
+      <div class="row"><button id="chat-toggle" class="btn ${on ? 'btn-danger' : 'btn-success'}" type="button">${on ? 'Turn chat off' : 'Turn chat on'}</button>
+      <a class="btn btn-secondary" href="chat.html">Open chat</a></div></div>`;
+    $('#chat-toggle').addEventListener('click', async () => {
+      try {
+        unwrap(await supabase.from('app_settings').update({ chat_enabled: !on }).eq('id', 1).select().single());
+        toast(on ? 'Chat is off.' : 'Chat is on.', 'success');
+        renderChatAdmin();
+      } catch (err) { toast(friendlyError(err), 'error'); }
+    });
+  } catch (err) { root.innerHTML = notice('danger', `Run sql/chat.sql in Supabase first. (${esc(friendlyError(err))})`); }
+}
+
 /* ---------- tabs ---------- */
 function activate(id) {
   activeTab = id;
@@ -395,6 +416,7 @@ function activate(id) {
   if (id === 'analytics') renderAnalytics();
   if (id === 'content') renderContent();
   if (id === 'quizzes') renderQuizzes();
+  if (id === 'chat') renderChatAdmin();
   if (id === 'tests') renderTestsAdmin($('#panel-tests'));
 }
 

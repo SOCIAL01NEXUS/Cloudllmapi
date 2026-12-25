@@ -6,6 +6,7 @@
    ========================================================================== */
 
 import { supabase, isConfigured, getSession, getProfile } from './supabase.js';
+import { watchChat } from './chatstate.js';
 
 /* ---------- tiny DOM helpers ---------- */
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -198,12 +199,13 @@ const NAV = [
   { page: 'checkin', href: 'daily-checkin.html', label: 'Check-in', icon: 'calendar' },
   { page: 'progress', href: 'progress.html', label: 'Progress', icon: 'chart' },
   { page: 'doubts', href: 'doubts.html', label: 'Doubts', icon: 'chat' },
+  { page: 'chat', href: 'chat.html', label: 'Chat', icon: 'users', chat: true },
 ];
 
 function renderHeader({ session, profile, page }) {
   const links = session
     ? NAV.concat(profile?.role === 'admin' ? [{ page: 'admin', href: 'admin.html', label: 'Admin', icon: 'shield' }] : [])
-      .map((n) => `<a href="${n.href}" ${n.page === page ? 'aria-current="page"' : ''}>${icon(n.icon, 18)}${esc(n.label)}</a>`).join('')
+      .map((n) => `<a href="${n.href}" ${n.chat ? 'data-chat-link hidden' : ''} ${n.page === page ? 'aria-current="page"' : ''}>${icon(n.icon, 18)}${esc(n.label)}</a>`).join('')
     : '';
   const actions = session
     ? `<button id="logout-btn" class="btn btn-ghost btn-sm" type="button">${icon('logout', 18)}<span class="logout-label">Log out</span></button>`
@@ -228,7 +230,16 @@ function renderTabbar({ session, profile, page }) {
     ? NAV.concat([{ page: 'admin', href: 'admin.html', label: 'Admin', icon: 'shield' }])
     : NAV;
   host.outerHTML = `<nav class="tabbar${items.length > 6 ? ' dense' : ''}" aria-label="Primary mobile" style="grid-template-columns:repeat(${items.length},1fr)">${items.map((n) =>
-    `<a href="${n.href}" ${n.page === page ? 'aria-current="page"' : ''}>${icon(n.icon, 22)}<span>${esc(n.label)}</span></a>`).join('')}</nav>`;
+    `<a href="${n.href}" ${n.chat ? 'data-chat-link hidden' : ''} ${n.page === page ? 'aria-current="page"' : ''}>${icon(n.icon, 22)}<span>${esc(n.label)}</span></a>`).join('')}</nav>`;
+}
+
+function showChatLinks(on) {
+  $$('[data-chat-link]').forEach((a) => { a.hidden = !on; });
+  const bar = $('.tabbar');
+  if (!bar) return;
+  const count = $$('a:not([hidden])', bar).length;
+  bar.style.gridTemplateColumns = `repeat(${count},1fr)`;
+  bar.classList.toggle('dense', count > 6);
 }
 
 function renderFooter() {
@@ -284,6 +295,7 @@ export async function initShell() {
 
   renderHeader({ session, profile, page });
   renderTabbar({ session, profile, page });
+  if (session) watchChat(showChatLinks);
   setTheme(document.documentElement.getAttribute('data-theme') || 'light');
   $('#theme-toggle')?.addEventListener('click', () => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
   $('#logout-btn')?.addEventListener('click', async () => {
